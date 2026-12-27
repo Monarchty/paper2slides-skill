@@ -1,0 +1,84 @@
+{
+  "_comment": "这是 page_plan 的【示意示例】，用于展示结构，不是任何正式案例的答案。真实运行请以 /input/case.json 与论文 PDF 为准。",
+  "case_id": "EXAMPLE-0001",
+  "paper": {
+    "title": "示例论文标题",
+    "source_path": "/input/paper.pdf"
+  },
+  "mainline": {
+    "question": "论文要解决的具体问题/假设",
+    "method": "本文核心方法与关键实验/数据来源",
+    "evidence": "支撑结论的关键图/表/公式编号",
+    "findings": "论文自己声称的主结论",
+    "limitations": "论文自己声明的局限"
+  },
+  "presentation": {
+    "audience": "本领域研究者",
+    "time_limit_minutes": 15,
+    "max_slides": 12,
+    "template_path": "/input/template.pptx",
+    "language": "zh"
+  },
+  "key_facts": [
+    "34.6% (95% CI 31.2-38.0)",
+    "n=48",
+    "p=0.012"
+  ],
+  "slides": [
+    {
+      "index": 1,
+      "layout": "title",
+      "claim": "一句话可验证的主结论（示例占位）",
+      "title": "页面短标题",
+      "bullets": ["主要结果 34.6% (95% CI 31.2-38.0)", "样本量 n=48，p=0.012"],
+      "figures": [
+        {
+          "paper_ref": "Figure 1",
+          "kind": "schematic",
+          "use": "cite_only",
+          "image_path": null,
+          "caption_note": "示意流程，非实验数据",
+          "unit_note": "",
+          "condition_note": "n=48"
+        }
+      ],
+      "tables": [
+        {
+          "paper_ref": "Table 1",
+          "use": "cite_only",
+          "note": "基线特征表",
+          "key_rows": "年龄、样本量、主要指标"
+        }
+      ],
+      "evidence": {
+        "section": "Introduction",
+        "page": 2,
+        "figures": ["Figure 1"],
+        "tables": ["Table 1"],
+        "quote": "论文原句（短片段，不改写）",
+        "data_units": ""
+      },
+      "speaker_notes": "过渡语 + 强调点 + 被问时的补充证据（不复述页面文字）"
+    },
+    {
+      "index": 2,
+      "layout": "content",
+      "claim": "方法页主张",
+      "title": "方法",
+      "bullets": ["步骤短语", "关键参数与单位"],
+      "figures": [],
+      "tables": [],
+      "evidence": {
+        "section": "Methods §2.1",
+        "page": 4,
+        "figures": [],
+        "tables": [],
+        "quote": "",
+        "data_units": ""
+      },
+      "speaker_notes": "讲解方法细节与条件"
+    }
+  ],
+  "uncertainties": [],
+  "change_records": []
+}

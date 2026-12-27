@@ -90,6 +90,6 @@ python3 scripts/check.py \
 
 ## 5. 复用说明
 
-- `page_plan.example.json` 是**示意示例**，不是任何正式案例答案；正式运行禁止照抄示例内容。
-- 脚本 `scripts/build_slides.py`（排版）与 `scripts/check.py`（自检）配套，可用任意论文 + 模板复跑。
-- 依赖：Python 3、`python-pptx`（`pip install python-pptx`）；渲染需 LibreOffice（`soffice`）与可选 `pdftoppm`。
+- `page_plan.example.json` 是基于**虚构论文**的完整示范案例（5 页：标题/背景/方法/结果/结论），用于展示方法与字段用法，不是任何正式案例答案；正式运行禁止照抄示例内容。该示例可通过 `check.py` 全部校验，可作为格式自测基准。
+- 脚本 `scripts/build_slides.py`（排版）、`scripts/extract_figures.py`（提图）、`scripts/check.py`（自检）、`scripts/pptx_min.py`（零依赖兜底）配套，可用任意论文 + 模板复跑。
+- 依赖：Python 3 标准库即可运行；有 `python-pptx` 时模板保真（`pip install python-pptx`）；图提取优先 PyMuPDF（`pip install pymupdf`），缺则降级 poppler（`pdftotext`/`pdftoppm`）；渲染需 LibreOffice（`soffice`）或环境 `office-renderer`。

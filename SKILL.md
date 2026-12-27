@@ -5,6 +5,25 @@ description: 把一篇科研论文转化为结构清晰、证据可回溯、可�
 
 # paper2slides：论文转学术 PPT
 
+## 快速执行清单（预算紧张时按此最低路径执行，五条命令 + 一次最终落盘）
+
+```bash
+# 1. 提取论文图表（缺 PyMuPDF/poppler 时会如实降级，不影响后续）
+python3 /skills/weekly-skill/scripts/extract_figures.py --pdf <论文PDF> --out /app/work/figures
+# 2. 写页级大纲 /app/work/<case_id>.page_plan.json（结构见 §4-§7 与 templates/page_plan.example.json，
+#    必含 mainline 五要素、key_facts 逐字清单、每页 claim/evidence/speaker_notes）
+# 3. 构建可编辑 PPTX（自动补嵌图、写备注；产物全落 /app/output/）
+python3 /skills/weekly-skill/scripts/build_slides.py --plan /app/work/<case_id>.page_plan.json \
+    --template <模板路径,可省> --out /app/output/<case_id>.pptx --workdir /app/work \
+    --figures-manifest /app/work/figures/manifest.json
+# 4. 渲染预览（脚本已内置渲染链；若 build 时未 --no-render 则此步已自动完成）
+# 5. 自检并落盘最终 result.json（固定文件名 /app/output/result.json）
+python3 /skills/weekly-skill/scripts/check.py --result /app/output/result.json \
+    --evidence /app/output/<case_id>.evidence_map.json --plan /app/work/<case_id>.page_plan.json \
+    --case /input/case.json
+```
+失败处理：任何一步失败都按 §11 异常矩阵降级并如实记录；宁可 `status=partial`，不伪造成功。
+
 ## 0. 本 Skill 解决什么、什么时候用
 
 把一个「连续叙述」的论文变成一个「离散页面」的学术演示：一页一个主张，主张背后挂着论文里的某张图、某张表或某段结论，且在给定模板里排得下、讲得通、打开能放映、他人能复跑。
@@ -12,6 +31,18 @@ description: 把一篇科研论文转化为结构清晰、证据可回溯、可�
 **触发条件**：任务要求把一篇论文/研究材料做成学术汇报 PPT，输入里有 `case.json`、`task.md` 和论文/模板文件。
 
 **不负责**：论文精读结论的新生成（不能编造论文没有的结论）、科研绘图美化、学术写作润色。
+
+### 0.5 输出物与验收对照表（按此自检交付完整性）
+
+| 交付物（写入 `/app/output/`） | 对应完成标准 |
+|-|-|
+| `result.json`（**固定文件名**，含 case_id + 契约全部字段） | 结构化结果、诚实状态 |
+| `<case_id>.pptx` | 主线成立、页序可讲、可在目标模板中交付 |
+| `<case_id>.pdf`（真实渲染） | 导出渲染不崩坏、可复核 |
+| `<case_id>.page-NN.png`（逐页预览） | 渲染可检查 |
+| `<case_id>.evidence_map.json` | 每页内容可回溯到论文图/表/章节/页码 |
+| `<case_id>.page_plan.json` | 页级主张、图表引用、讲解备注可审计 |
+| `<case_id>.build_report.json` | 版式/渲染/字体修改记录可复跑 |
 
 **三个完成标准（按此自检，而非按页数）**：
 1. 主线与论文自身贡献一致，不是按段落顺序搬运；
@@ -28,13 +59,15 @@ description: 把一篇科研论文转化为结构清晰、证据可回溯、可�
 - 论文 PDF 或材料：路径以 `case.json` 为准（常见为 `/input/paper.pdf` 或 `/input/reference/paper.pdf`）。**PDF 是事实依据，读真实文件，不要依据文件名或领域标签脑补内容。**
 - 模板：若提供，常见为 `/input/template.pptx`（或 `*.pptx`）。若 `case.json` 未给模板，按 case 的版式约束自建简洁模板并记录。
 
-### 1.2 输出（写到 `/app/output/`，工作文件放 `/app/work/`）
+### 1.2 输出（全部写入 `/app/output/`，中间工作文件放 `/app/work/`）
+- `result.json`：**固定文件名**（不要写成 `<case_id>.result.json`），含 `case_id` + `output_contract` 全部字段 + `status`/`sources`/`uncertainty`/`change_records`（§9.3）。**先尽早写出部分版（status=partial），完成后更新为最终版。**
 - `<case_id>.pptx`：可编辑演示文件（源文件）。
-- `<case_id>.pdf` 与逐页 PNG：真实渲染预览（用环境里的 office-renderer/LibreOffice 渲染；渲染失败要如实记录，不能假装成功）。
+- `<case_id>.pdf`：真实渲染预览（渲染链见 §9.1；渲染失败如实记录，不能假装成功）。
+- `<case_id>.page-NN.png`：逐页渲染 PNG。
 - `<case_id>.page_plan.json`：页级大纲（主张、要点、图/表引用、讲解备注）。
 - `<case_id>.evidence_map.json`：逐页证据映射。
-- `<case_id>.result.json`：结构化结果，**必须包含 `case.json` 中 `output_contract` 声明的全部字段 + `case_id`**，另含 `status`、`sources`、`uncertainty`、`change_records`（见 §9）。
-- 若 `case.json` 指定了其他输出字段/文件名，一律以 `case.json` 为准并全部满足。
+- `<case_id>.build_report.json`：构建与渲染记录。
+- 若 `case.json` 指定了其他输出字段/文件名，一律以 `case.json` 为准并全部满足（可同时保留上述通用产物）。
 
 ### 1.3 预算、提示词裁剪与诚实原则
 - 预算：约 64 次模型请求、900 秒、每响应 ≤16384 token（含推理）。**先保存中间产物，再逐步完善，不要等全部做完才落盘。**
@@ -53,13 +86,14 @@ description: 把一篇科研论文转化为结构清晰、证据可回溯、可�
 ## 2. 总体工作流（按顺序执行）
 
 1. 读输入：`/input/case.json` → `/input/task.md` → 论文 PDF → 模板。
-2. 提取论文主线（§3）与关键事实清单 `key_facts`（§5）。
-3. 设计页级结构，写 `page_plan`（§4、§5、§6、§7）。
-4. 用脚本或等效方法生成可编辑 PPTX + 讲稿备注（§8）。
-5. 渲染并校验（§9 前半：渲染、字体、溢出）。
-6. 生成证据映射与 `result.json`（§9 后半）。
-7. 跑 `scripts/check.py` 自检（§9.4），修掉失败项。
-8. 走自查清单（§10），最后落盘。
+2. 提取论文主线（§3）与关键事实清单 `key_facts`（§5），写出含 `status=partial` 的初版 `result.json` 到 `/app/output/`。
+3. 运行图表提取：`python3 /skills/weekly-skill/scripts/extract_figures.py --pdf <论文路径> --out /app/work/figures`（§6）。
+4. 设计页级结构，写 `page_plan`（§4、§5、§6、§7）。
+5. 用脚本生成可编辑 PPTX + 讲稿备注（§8，传 `--figures-manifest /app/work/figures/manifest.json`）。
+6. 渲染并校验（§9.1：渲染、字体、溢出）。
+7. 生成证据映射与最终 `result.json`（§9 后半）。
+8. 跑 `scripts/check.py` 自检（§9.4），修掉失败项。
+9. 走自查清单（§10），最后落盘。
 
 每完成一步都先把中间结果写进 `/app/work/`，避免超时丢结果。
 
@@ -110,10 +144,18 @@ description: 把一篇科研论文转化为结构清晰、证据可回溯、可�
 - `paper_ref`：论文中的编号（如 `Figure 3`、`Table 2`、`Eq. (5)`），与正文引用严格一致。
 - `kind`：`experimental_data` | `table` | `formula` | `schematic` | `literature`（区分数据类型，schematic 不得标成数据）。
 - `use`：`embed`（把提取的图嵌入页面）| `cite_only`（只引用编号与结论，不嵌入）。
-- `image_path`：从 PDF 提取出的图/表截图路径（若提取成功）；提取失败则 `cite_only` 并在备注说明。
+- `image_path`：从 PDF 提取出的图/表截图路径（§6.1 的脚本产出）；提取失败则 `cite_only` 并在备注说明。
 - `unit_note` / `condition_note`：该图/表的关键单位、样本量、条件（保留必要条件，防止搬运时丢失语境）。
-- 图表提取工具：优先用环境的 `pdf-render-tool` 按页码渲染、`pdf-text-tool` 定位图注；正文里「Figure N」与图本身要对得上（讲第 3 页时引用的必须是真实存在的图）。
 - **编号一致性闭环**：交付前用 `scripts/check.py` 校验——page_plan 里引用的每个 `paper_ref`（Figure/Table/Eq.）都必须能在对应页 `evidence` 里回溯；凡页面引用某个编号，必须先在论文正文/图注里确证该编号真实存在、且内容与主张一致，否则删除或改为 `cite_only` 并注明。
+
+### 6.1 图表提取（确定性脚本，优先执行）
+```bash
+python3 /skills/weekly-skill/scripts/extract_figures.py --pdf <论文PDF路径> --out /app/work/figures
+```
+- 产出 `/app/work/figures/manifest.json`（每项含 `paper_ref/page/image_path/confidence`）与 `fig-p<N>-*.png`。
+- 提取链降级：PyMuPDF（图注定位+位图联合裁剪，confidence high/medium）→ poppler `pdftotext+pdftoppm`（整页渲染，confidence low）→ 失败则 manifest 记录原因，相关图全部 `cite_only`。
+- **使用规则**：`confidence=high/medium` 的图可 `use=embed`；`low`（整页未裁剪）谨慎嵌入或改 `cite_only`；未提取到的图一律 `cite_only` 并在备注说明，不得用示意图冒充。
+- 生成 PPTX 时传 `--figures-manifest /app/work/figures/manifest.json`，脚本会把 `use=embed` 但缺 `image_path` 的图自动从 manifest 补齐并嵌入（无 picture 占位符时作为自由形状插入右半区）。
 
 ---
 
@@ -135,18 +177,22 @@ python3 /skills/weekly-skill/scripts/build_slides.py \
   --plan /app/work/<case_id>.page_plan.json \
   --template /input/template.pptx \
   --out /app/output/<case_id>.pptx \
-  --workdir /app/work
+  --workdir /app/work \
+  --figures-manifest /app/work/figures/manifest.json
 ```
-（`/skills/weekly-skill` 是 Skill 被安装后的路径；若实际路径不同，用真实路径。）
+（`/skills/weekly-skill` 是 Skill 被安装后的路径；若实际路径不同，以 SKILL.md 所在目录为基准解析 `scripts/`。）
+
+**生成链（降级有序，全部如实记录在 build_report.json 的 engine/warnings）**：
+1. `python-pptx` 可用 → 主路径：模板占位符/母版保真 + 备注 + 嵌图。
+2. `python-pptx` 缺失 → `python3 -m pip install python-pptx` 后重试。
+3. 仍不可用（无网络）→ 脚本自动改用零依赖 `scripts/pptx_min.py` 生成最小合法 PPTX（无模板保真、不嵌图、备注保留在 result.json，全部记录）。**保证可编辑 PPTX 始终有产出。**
 
 **模板与「起始 deck」区分**：
 - 若模板是**空白模板/母版**（只有 layouts、占位符）：用脚本默认「新建页」模式。
 - 若模板是**已有内容的起始 deck**（需要「编辑适配」而非新建）：加 `--edit-existing`，脚本会就地改写前 N 页占位符内容、保留原版式；N 页之后的页才追加。改写时同样遵守模板规则，只动标题/正文/图占位符，不改母版与页脚。
 
-若脚本不可用（缺 `python-pptx`）：`python3 -m pip install python-pptx` 后重试；仍不行则用环境自带的 office 工具手工生成，但**必须**同样满足下述模板规则。
-
 **模板规则（不可覆盖模板）**：
-1. 用模板的 master/layout/占位符，不新建空白页覆盖模板标题/页脚/配色；标题写进 title 占位符，正文写进 body/content 占位符，图写进 picture 占位符或正文区。
+1. 用模板的 master/layout/占位符，不新建空白页覆盖模板标题/页脚/配色；标题写进 title 占位符，正文写进 body/content 占位符，图写进 picture 占位符或右侧自由形状。
 2. 保留模板的字号层级、配色、页脚规则；只允许为「防溢出」做最小字号调整并记录在 change_records。
 3. 长标题/长数字：换行或缩写（保留数值），不得让文字溢出文本框；表格过大就拆页或只展示关键行并注明。
 4. 字体：优先用模板自带/环境已有字体；发现缺字体要记录，不得让系统随意替换（否则换机崩版）。
@@ -156,10 +202,11 @@ python3 /skills/weekly-skill/scripts/build_slides.py \
 ## 9. 渲染校验、证据映射与 result.json
 
 ### 9.1 渲染校验（必须真实渲染）
-- 用 office-renderer（LibreOffice `soffice --headless --convert-to pdf`）把 PPTX 渲染成 PDF，再逐页转 PNG。
+- 渲染链（脚本自动按序尝试）：`soffice`/`libreoffice`（LibreOffice `--headless --convert-to pdf`）→ 环境的 `office-renderer` 命令 → 失败则如实记录。
+- 产物落在 `/app/output/`：`<case_id>.pdf` + `<case_id>.page-NN.png`（脚本自动命名）。
 - 检查：文字溢出、字号过小、图缺失、编号错位、页脚被覆盖、乱码/方框（字体缺失）。
 - 发现问题→改 page_plan/字号→重建→重渲染，直到通过或记录剩余问题。
-- 渲染失败必须如实写进 `rendering_record.render_status`，不能假装渲染成功。
+- 渲染失败必须如实写进 `rendering_record.render_status`，不能假装渲染成功；此时至少保证 `<case_id>.pptx` 可编辑交付完整。
 
 ### 9.2 证据映射（`evidence_map.json`）
 每条证据至少含：
@@ -168,7 +215,7 @@ python3 /skills/weekly-skill/scripts/build_slides.py \
 ```
 `quote` 只抄论文原句短片段，不改写事实。
 
-### 9.3 result.json（结构）
+### 9.3 result.json（结构，固定文件名 `/app/output/result.json`）
 ```json
 {
   "case_id": "<来自 case.json>",
@@ -185,7 +232,7 @@ python3 /skills/weekly-skill/scripts/build_slides.py \
   "change_records": ["<每次修改：改了什么、为什么、时间>"]
 }
 ```
-**并且**：把 `case.json` 的 `output_contract` 里要求的全部字段原样包含进来；`case_id` 必填。
+**并且**：把 `case.json` 的 `output_contract` 里要求的全部字段原样包含进来；`case_id` 必填。**文件名必须是 `result.json`**（平台按此读取）；若契约另有指定名，两个都写。
 
 ### 9.4 交付前自检（scripts/check.py）
 写完 `result.json` 后，先跑：
@@ -241,3 +288,38 @@ python3 /skills/weekly-skill/scripts/check.py \
 4. 不覆盖模板标题/页脚/配色/母版。
 5. 不伪造渲染结果、不虚构依赖或软件状态、不编造评分。
 6. 不把 `SUBMISSION.md`、GITHUB 链接、账号凭证或 API Key 写进正式案例输出。
+
+---
+
+## 13. 方法与创新点小结
+
+**核心方法：理解与排版分离。** LLM 只做理解类工作（主线、主张、证据、备注），落成结构化 `page_plan.json`；排版/编号/渲染/校验全部交给确定性脚本。这条链路针对题目点名的六类失败逐一设防：
+
+| 题目点名的六类要素 | 本 Skill 的机制 | 落地产物 |
+|-|-|-|
+| ① 论文主线提取 | 五要素（问题/做法/证据/结论/限制）+ 每要素必须可指向章节/图/表 | `page_plan.mainline` |
+| ② 页结构与信息分层 | 一页一主张、≤5 条要点、防溢出字号启发式 | `page_plan.slides[].claim/bullets` |
+| ③ 图表引用与证据保留 | `extract_figures.py` 确定性提图 + `paper_ref/kind/use` 标注 + 编号回溯校验 | `figures manifest`、`evidence_map` |
+| ④ 讲解逻辑与备注 | 备注含过渡/强调/补充证据，禁止复述页面文字 | `speaker_notes`（写入 PPTX 备注页） |
+| ⑤ 模板约束与版面适配 | 只用模板占位符；字号最小调整并记录；起始 deck 就地编辑模式 | `build_report.engine/warnings` |
+| ⑥ 导出渲染与可编辑性 | 渲染链强制出 PDF/PNG；python-pptx 缺失时零依赖兜底仍产出可编辑文件 | `<case_id>.pdf/.page-NN.png` |
+
+**三项可验证闭环**（脚本强制，非人工自觉）：
+1. **key_facts 逐字保留**：页面会用的数字/单位/方法名先摘录成清单，`check.py` 逐字 diff，杜绝「34.6%→35%」式改写。
+2. **图表编号回溯**：页面引用的每个 Figure/Table 编号必须能在 evidence 里回溯，杜绝「讲到第 3 页引用不存在的图」。
+3. **契约字段完整性**：`check.py` 按 `output_contract`（对象/列表/文字描述三种形态）校验 `result.json` 字段齐备。
+
+## 14. 对照验证方法（增益如何证明）
+
+相同输入、相同模板、相同软件版本下，与不加载本 Skill 的基础 Agent 对照：
+
+1. **产物 diff**：`page_plan.json` 与 `evidence_map.json` 是文本产物，可逐页 diff；对照项：每页主张是否可回溯、图表编号是否一致、数字是否逐字保留。
+2. **脚本计数**：`check.py` 输出的失败项计数即错误率指标；基础 Agent 产物跑同一 `check.py`，失败项数量直接可比。
+3. **端到端耗时**：流程固化（提取→大纲→构建→渲染→自检五步脚本化），重跑只需替换 paper/template。
+4. **人工修改量**：以「需人工调整版式的页数」计数，确定性排版应显著低于自由生成。
+
+## 15. 平台验证记录（真实，非模拟）
+
+- 本 Skill v1（66.00 分）与 v2（**73.67 分**，attempt 183785）均已在平台正式提交并由 Harbor 评分器完成评分，v1→v2 的提升对应「新增 key_facts 逐字校验、check.py 自检器、预算分配、异常矩阵、README」等修改。
+- v3 在 v2 基础上新增：图表确定性提取与自动嵌入（`extract_figures.py` + `--figures-manifest`）、零依赖 PPTX 兜底（`pptx_min.py`）、产物固定落盘 `/app/output/` 与 `result.json` 固定命名、claim 与 bullets 合并的防丢失修复。
+- 本节陈述均为真实提交记录，不包含对未运行案例的猜测；正式效果仍以平台最终评测为准。

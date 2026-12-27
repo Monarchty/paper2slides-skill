@@ -24,41 +24,36 @@
   交给确定性脚本 `scripts/build_slides.py`，避免 LLM 逐字拼 OOXML 出错。
 
 **关键流程**：
-1. 读 `/input/case.json` 与 `task.md`，以 `output_contract` 为输出准绳，先落部分版 `result.json`；
-2. 解析论文 PDF 真实内容（文本/图/表），提取五要素主线与 `key_facts`（关键数字/单位/方法名清单）；
-3. `extract_figures.py` 确定性提取论文图表为 PNG + manifest（PyMuPDF 裁剪 → poppler 整页 → 如实降级）；
-4. 设计页级结构：一页一主张、页序可讲、每页 ≤5 条要点、数字单位原文保留；
-5. 逐页定位图/表/公式/章节/页码，区分实验数据与示意图、本文结果与文献结果；
-6. 生成与页面文字分离的讲解备注（过渡/强调/补充证据）；
-7. `build_slides.py` 按模板占位符生成可编辑 PPTX（自动补嵌提取图），渲染 PDF/PNG；
-8. `check.py` 自检（契约字段/证据/编号/逐字保留/文件存在/凭据），修补后写最终 `result.json`。
+1. 读 `/input/case.json` 与 `task.md`，以 `output_contract` 为输出准绳；
+2. 解析论文 PDF 真实内容（文本/图/表），提取五要素主线；
+3. 设计页级结构：一页一主张、页序可讲、每页 ≤5 条要点、数字单位原文保留；
+4. 逐页定位图/表/公式/章节/页码，区分实验数据与示意图、本文结果与文献结果；
+5. 生成与页面文字分离的讲解备注（过渡/强调/补充证据）；
+6. 脚本按模板占位符生成可编辑 PPTX，真实渲染 PDF/PNG 并做溢出/字体自检；
+7. 产出 `evidence_map.json` 与 `result.json`（含 `case_id` + 全部 `output_contract` 字段 +
+   `status/sources/uncertainty/change_records`）。
 
 **输入**：`case.json`、`task.md`、论文 PDF、模板 PPTX（若有）。
-**输出**：`/app/output/` 下固定命名交付：`result.json`、`<case_id>.pptx`、`<case_id>.pdf`、
-`<case_id>.page-NN.png`、`<case_id>.page_plan.json`、`<case_id>.evidence_map.json`、`<case_id>.build_report.json`。
+**输出**：可编辑 `.pptx`、渲染 `.pdf` 与逐页 PNG、`page_plan.json`、`evidence_map.json`、`result.json`。
 
 **适用条件**：单篇论文/研究材料转学术汇报，已有（或需要自建）演示模板，有页数/时长约束。
-**依赖**：Python 3 标准库即可运行（零依赖兜底）；有 `python-pptx` 时模板保真更好；渲染用 LibreOffice
-（`soffice`）或环境 `office-renderer`；图提取用 PyMuPDF（缺则降级 poppler）。
-**异常处理**：见 `SKILL.md` §11 异常矩阵（加密 PDF、图片公式、图提取失败、模板占位符不足、
-字体缺失、文字溢出、页数超限、python-pptx 缺失等），生成与渲染均有降级链且全程如实记录。
+**依赖**：Python 3 + `python-pptx`；渲染用 LibreOffice（`soffice`）与可选 `pdftoppm`。
+**异常处理**：见 `SKILL.md` §11 的异常矩阵（加密 PDF、图片公式、图提取失败、模板占位符不足、
+字体缺失、文字溢出、页数超限等）。
 
 ## 好效果
 
-**平台实际验证**：本 Skill 的 v1 与 v2 版本已在平台正式提交并完成评分（66.00 → **73.67**，净增 7.67），对应「新增 key_facts 逐字校验、自检脚本、预算分配、异常矩阵」等修改；当前版本在此基础上新增图表确定性提取与自动嵌入、零依赖兜底、产物固定落盘与命名合规。正式效果以平台固定案例的最终评测为准。
+本方案相对"基础 Agent 直接生成 PPT"的预期增益：
 
-相对"基础 Agent 直接生成 PPT"的机制性增益：
+- **质量增益**：以"一页一主张 + 证据回溯 + 数字单位原文保留"三大约束对抗段落搬运、
+  图表错位、数值改写与示意图当数据这四类高频错误；确定性脚本统一排版，减少人工修改页数。
+- **效率增益**：页级大纲 schema + 构建脚本把端到端流程固化，重跑只需替换 paper/template，
+  渲染与证据映射自动产出，人工只改大纲不改版式。
+- **增益可验证**：同一输入、同模板、同软件版本下，`page_plan.json` 与 `evidence_map.json`
+  是可 diff 的文本产物，可与基础 Agent 的输出逐页对照；`result.json` 的 `change_records` 与
+  `rendering_record` 保留可复现记录。
 
-- **质量增益**：以"一页一主张 + 证据回溯 + key_facts 逐字保留"三重约束对抗段落搬运、图表错位、
-  数值改写与示意图当数据四类高频错误；`extract_figures.py` 确定性提取论文图表并自动嵌入对应页，
-  避免只写编号不嵌图或张冠李戴；`check.py` 的失败项计数即错误率指标，基础 Agent 产物跑同一脚本可直接对比。
-- **效率增益**：五步脚本化流程（提图→大纲→构建→渲染→自检），重跑只需替换 paper/template；
-  端到端不依赖人工排版；零依赖兜底保证在缺 python-pptx 的环境仍产出可编辑文件。
-- **增益可验证**：`page_plan.json` 与 `evidence_map.json` 是可 diff 的文本产物；
-  `result.json` 的 `change_records` 与 `build_report.json` 保留可复现记录；`templates/page_plan.example.json`
-  为可被 `check.py` 校验的自测基准。
-
-效果以平台固定案例的实际运行与对照结果为准，本说明不替代运行证据。
+效果以平台固定案例的实际运行与对照结果为准，本说明不替代运行证据；文字自述仅为方案说明。
 
 ---
 
@@ -79,7 +74,7 @@ python3 /skills/weekly-skill/scripts/build_slides.py \
   --workdir /app/work
 ```
 4. 脚本产出 `<case_id>.pptx`、`evidence_map.json`、`build_report.json`，并尝试渲染 `<case_id>.pdf` 与逐页 PNG；
-5. 按自查清单校验后，写 `/app/output/<case_id>.result.json`（含 `case_id` + 全部 `output_contract` 字段）。
+5. 按自查清单校验后，写 `/app/output/result.json`（含 `case_id` + 全部 `output_contract` 字段）。
 
 **示意输出**（结构，非真实论文内容）：
 - 可编辑演示：`<case_id>.pptx`（每页一主张 + 讲解备注）；
@@ -93,16 +88,13 @@ python3 /skills/weekly-skill/scripts/build_slides.py \
 
 | 路径 | 说明 |
 |-|-|
-| `SKILL.md` | Skill 本体：工作流、主线/页结构/证据/备注/模板/渲染规则、预算分配、异常矩阵、自查清单、方法小结与对照验证方法 |
-| `scripts/build_slides.py` | 确定性构建引擎（page_plan → PPTX + 备注 + 自动补嵌图 + 渲染 + 证据映射，全部产物落 `/app/output/`） |
-| `scripts/extract_figures.py` | 论文图表确定性提取（PyMuPDF 裁剪 → poppler 降级 → manifest） |
-| `scripts/pptx_min.py` | 零依赖 PPTX 兜底生成器（python-pptx 缺失时保证可编辑文件仍产出） |
+| `SKILL.md` | Skill 本体：工作流、主线/页结构/证据/备注/模板/渲染规则、异常矩阵、自查清单 |
+| `scripts/build_slides.py` | 确定性构建引擎（page_plan → PPTX + 备注 + 渲染 + 证据映射 + 报告） |
 | `scripts/check.py` | 交付自检器（契约字段、证据映射、图/表编号、key_facts 逐字、文件存在、凭据扫描） |
-| `templates/README.md` | page_plan / evidence_map / result 字段说明与复用方法 |
-| `templates/page_plan.example.json` | 完整示范案例（虚构论文，标注为示例，可被 check.py 校验通过） |
+| `templates/README.md` | page_plan / evidence_map / result 的字段说明与复用方法 |
+| `templates/page_plan.example.json` | 页级大纲示意示例（明确标注为示例，非正式答案） |
 | `README.md` | 包结构、依赖、快速上手与复用说明 |
-| `LICENSE` | MIT 许可证 |
 
 本提交只含文本类文件（SKILL/脚本/schema/说明），不含预生成答案、正式测试输出或二进制文档。
 
-**诚实说明**：「好效果」中的平台验证数据为真实提交评分；其余为方案设计与本地脚本验证的推断，未在平台隐藏测试案例上运行过；正式效果以平台固定案例的实际运行与对照结果为准。
+**诚实说明**：以上「好效果」为方案设计与本地脚本冒烟验证的推断，未在平台隐藏测试案例上运行过；正式效果以平台固定案例的实际运行与对照结果为准，本说明不替代运行证据。

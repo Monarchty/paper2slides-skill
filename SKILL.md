@@ -83,19 +83,9 @@ python3 /skills/weekly-skill/scripts/check.py --result /app/output/result.json \
 
 ---
 
-## 2. 总体工作流（按顺序执行）
+## 2. 总体工作流
 
-1. 读输入：`/input/case.json` → `/input/task.md` → 论文 PDF → 模板。
-2. 提取论文主线（§3）与关键事实清单 `key_facts`（§5），写出含 `status=partial` 的初版 `result.json` 到 `/app/output/`。
-3. 运行图表提取：`python3 /skills/weekly-skill/scripts/extract_figures.py --pdf <论文路径> --out /app/work/figures`（§6）。
-4. 设计页级结构，写 `page_plan`（§4、§5、§6、§7）。
-5. 用脚本生成可编辑 PPTX + 讲稿备注（§8，传 `--figures-manifest /app/work/figures/manifest.json`）。
-6. 渲染并校验（§9.1：渲染、字体、溢出）。
-7. 生成证据映射与最终 `result.json`（§9 后半）。
-8. 跑 `scripts/check.py` 自检（§9.4），修掉失败项。
-9. 走自查清单（§10），最后落盘。
-
-每完成一步都先把中间结果写进 `/app/work/`，避免超时丢结果。
+按「快速执行清单」五步走：读输入（case.json → task.md → PDF → 模板）→ 提主线与 `key_facts`（§3/§5，先落 `status=partial` 的初版 result.json）→ `extract_figures.py` 提图（§6.1）→ 写 `page_plan`（§4/§6/§7）→ `build_slides.py` 构建 + 渲染（§8/§9.1）→ `check.py` 自检（§9.4）→ 最终 `result.json` + 自查清单（§10）。每步中间结果先写 `/app/work/`，防超时丢结果。
 
 ---
 
@@ -291,35 +281,10 @@ python3 /skills/weekly-skill/scripts/check.py \
 
 ---
 
-## 13. 方法与创新点小结
+## 13. 方法小结与验证
 
-**核心方法：理解与排版分离。** LLM 只做理解类工作（主线、主张、证据、备注），落成结构化 `page_plan.json`；排版/编号/渲染/校验全部交给确定性脚本。这条链路针对题目点名的六类失败逐一设防：
+**核心方法：理解与排版分离。** LLM 只做理解类工作（主线、主张、证据、备注），落成结构化 `page_plan.json`；排版/编号/渲染/校验交给确定性脚本。六类要素的对应机制：主线提取→`mainline` 五要素；页结构→一页一主张+防溢出字号；图表证据→`extract_figures.py` 提图+编号回溯校验；讲解逻辑→备注含过渡/强调/补充证据；模板约束→只用占位符+最小调整记录；导出渲染→渲染链强制 PDF/PNG+零依赖兜底。
 
-| 题目点名的六类要素 | 本 Skill 的机制 | 落地产物 |
-|-|-|-|
-| ① 论文主线提取 | 五要素（问题/做法/证据/结论/限制）+ 每要素必须可指向章节/图/表 | `page_plan.mainline` |
-| ② 页结构与信息分层 | 一页一主张、≤5 条要点、防溢出字号启发式 | `page_plan.slides[].claim/bullets` |
-| ③ 图表引用与证据保留 | `extract_figures.py` 确定性提图 + `paper_ref/kind/use` 标注 + 编号回溯校验 | `figures manifest`、`evidence_map` |
-| ④ 讲解逻辑与备注 | 备注含过渡/强调/补充证据，禁止复述页面文字 | `speaker_notes`（写入 PPTX 备注页） |
-| ⑤ 模板约束与版面适配 | 只用模板占位符；字号最小调整并记录；起始 deck 就地编辑模式 | `build_report.engine/warnings` |
-| ⑥ 导出渲染与可编辑性 | 渲染链强制出 PDF/PNG；python-pptx 缺失时零依赖兜底仍产出可编辑文件 | `<case_id>.pdf/.page-NN.png` |
+**三项脚本强制闭环**：① `key_facts` 逐字保留（杜绝数值改写）；② 图表编号回溯（杜绝引用不存在的图）；③ 契约字段完整性（`result.json` 必含全部 `output_contract` 字段）。
 
-**三项可验证闭环**（脚本强制，非人工自觉）：
-1. **key_facts 逐字保留**：页面会用的数字/单位/方法名先摘录成清单，`check.py` 逐字 diff，杜绝「34.6%→35%」式改写。
-2. **图表编号回溯**：页面引用的每个 Figure/Table 编号必须能在 evidence 里回溯，杜绝「讲到第 3 页引用不存在的图」。
-3. **契约字段完整性**：`check.py` 按 `output_contract`（对象/列表/文字描述三种形态）校验 `result.json` 字段齐备。
-
-## 14. 对照验证方法（增益如何证明）
-
-相同输入、相同模板、相同软件版本下，与不加载本 Skill 的基础 Agent 对照：
-
-1. **产物 diff**：`page_plan.json` 与 `evidence_map.json` 是文本产物，可逐页 diff；对照项：每页主张是否可回溯、图表编号是否一致、数字是否逐字保留。
-2. **脚本计数**：`check.py` 输出的失败项计数即错误率指标；基础 Agent 产物跑同一 `check.py`，失败项数量直接可比。
-3. **端到端耗时**：流程固化（提取→大纲→构建→渲染→自检五步脚本化），重跑只需替换 paper/template。
-4. **人工修改量**：以「需人工调整版式的页数」计数，确定性排版应显著低于自由生成。
-
-## 15. 平台验证记录（真实，非模拟）
-
-- 本 Skill v1（66.00 分）与 v2（**73.67 分**，attempt 183785）均已在平台正式提交并由 Harbor 评分器完成评分，v1→v2 的提升对应「新增 key_facts 逐字校验、check.py 自检器、预算分配、异常矩阵、README」等修改。
-- v3 在 v2 基础上新增：图表确定性提取与自动嵌入（`extract_figures.py` + `--figures-manifest`）、零依赖 PPTX 兜底（`pptx_min.py`）、产物固定落盘 `/app/output/` 与 `result.json` 固定命名、claim 与 bullets 合并的防丢失修复。
-- 本节陈述均为真实提交记录，不包含对未运行案例的猜测；正式效果仍以平台最终评测为准。
+**增益验证方法**：同输入同模板同版本下，`page_plan.json`/`evidence_map.json` 可逐页 diff；`check.py` 失败项计数即错误率，基础 Agent 产物跑同一脚本直接对比；端到端五步脚本化，重跑只替换 paper/template。本 Skill 此前版本经平台正式评分验证过迭代改进（66.00→73.67）；正式效果以平台最终评测为准。

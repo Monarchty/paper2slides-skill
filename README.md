@@ -15,24 +15,20 @@
 
 ```
 .
-├── SKILL.md                      # Skill 本体：快速执行清单、工作流、规则、异常矩阵、自查清单
-├── SUBMISSION.md                 # 好任务 / 好作品 / 好效果（含真实平台验证记录）
-├── LICENSE                       # MIT
+├── SKILL.md                      # Skill 本体：工作流、规则、异常矩阵、自查清单
+├── SUBMISSION.md                 # 好任务 / 好作品 / 好效果
 ├── scripts/
-│   ├── build_slides.py           # page_plan + 模板 → PPTX + 备注 + 自动补嵌图 + 渲染 + 证据映射
-│   ├── extract_figures.py        # 论文图表确定性提取（PyMuPDF 裁剪 → poppler 降级 → manifest）
-│   ├── pptx_min.py               # 零依赖 PPTX 兜底生成器（无 python-pptx 环境仍产出可编辑文件）
+│   ├── build_slides.py           # page_plan + 模板 → PPTX + 备注 + 渲染 + 证据映射 + 报告
 │   └── check.py                  # 交付自检：契约字段、证据、编号、key_facts、文件、凭据
 └── templates/
     ├── README.md                 # page_plan / evidence_map / result 字段说明
-    └── page_plan.example.json    # 完整示范案例（虚构论文，标注为示例，可通过 check.py）
+    └── page_plan.example.json    # 页级大纲示意示例（非正式答案）
 ```
 
 ## 依赖与运行
 
-- Python 3（≥3.9）。核心流程仅用标准库即可运行（`pptx_min.py` 兜底）；有 `python-pptx` 时模板保真更好（`pip install python-pptx`）。
-- 图表提取：优先 PyMuPDF（`pip install pymupdf`），缺则自动降级 poppler（`pdftotext`/`pdftoppm`），再降级为纯引用。
-- 渲染预览：LibreOffice（`soffice --headless`）或环境 `office-renderer`；两者缺失时脚本会如实降级并记录，不伪造预览。
+- Python 3（≥3.9），`python-pptx`（`pip install python-pptx`）。
+- 渲染预览：LibreOffice（`soffice --headless`）与可选 `pdftoppm`；两者缺失时脚本会如实降级并记录，不伪造预览。
 - 运行时路径约定（Harbor）：输入 `/input/case.json`、`/input/task.md`、论文与模板；工作目录 `/app/work`；结果 `/app/output`。脚本以 `SKILL.md` 所在目录为基准解析 `scripts/`、`templates/`（部署到 `/skills/weekly-skill/` 后即 `/skills/weekly-skill/scripts/…`）。
 
 **最小流程**（详见 `SKILL.md` §2）：

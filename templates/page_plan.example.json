@@ -1,84 +1,169 @@
 {
-  "_comment": "这是 page_plan 的【示意示例】，用于展示结构，不是任何正式案例的答案。真实运行请以 /input/case.json 与论文 PDF 为准。",
+  "_comment": "这是 page_plan 的【示意示例】，基于一篇虚构论文展示完整结构与方法，不是任何正式案例的答案，数字均为虚构。真实运行请以 /input/case.json 与论文 PDF 为准。",
   "case_id": "EXAMPLE-0001",
   "paper": {
-    "title": "示例论文标题",
+    "title": "示例论文：基于多尺度注意力的心脏影像分割（虚构）",
     "source_path": "/input/paper.pdf"
   },
   "mainline": {
-    "question": "论文要解决的具体问题/假设",
-    "method": "本文核心方法与关键实验/数据来源",
-    "evidence": "支撑结论的关键图/表/公式编号",
-    "findings": "论文自己声称的主结论",
-    "limitations": "论文自己声明的局限"
+    "question": "现有方法在小目标（右心室）分割上边界模糊，如何在不增加推理成本的前提下提升小目标 Dice",
+    "method": "本文提出多尺度注意力模块 MS-Att，嵌入 U-Net 跳跃连接；在 ACDC 公开数据集训练与验证",
+    "evidence": "Figure 2（分割对比图）、Figure 3（注意力热图）、Table 2（定量对比）",
+    "findings": "MS-Att 将右心室 Dice 从 0.874 提升到 0.892（95% CI 0.881-0.903），推理开销仅增加 3.1%",
+    "limitations": "仅在心脏 MRI 单模态验证；未测 3D 场景；作者声明未做外部数据集泛化"
   },
   "presentation": {
-    "audience": "本领域研究者",
-    "time_limit_minutes": 15,
-    "max_slides": 12,
+    "audience": "医学影像方向研究者",
+    "time_limit_minutes": 12,
+    "max_slides": 10,
     "template_path": "/input/template.pptx",
     "language": "zh"
   },
   "key_facts": [
-    "34.6% (95% CI 31.2-38.0)",
-    "n=48",
-    "p=0.012"
+    "0.874 → 0.892",
+    "95% CI 0.881-0.903",
+    "3.1%",
+    "MS-Att",
+    "ACDC"
   ],
   "slides": [
     {
       "index": 1,
       "layout": "title",
-      "claim": "一句话可验证的主结论（示例占位）",
-      "title": "页面短标题",
-      "bullets": ["主要结果 34.6% (95% CI 31.2-38.0)", "样本量 n=48，p=0.012"],
+      "claim": "多尺度注意力以 3.1% 的开销换取小目标分割的稳定提升",
+      "title": "MS-Att：多尺度注意力用于心脏影像分割",
+      "bullets": ["汇报人 / 单位 / 日期（按案例要求）"],
+      "figures": [],
+      "tables": [],
+      "evidence": {
+        "section": "Title/Abstract",
+        "page": 1,
+        "figures": [],
+        "tables": [],
+        "quote": "",
+        "data_units": ""
+      },
+      "speaker_notes": "开场：一句话点出『小目标分割边界模糊』这一痛点，预告 3.1% 开销换来的提升幅度，让听众带着这个数字听后面三页。"
+    },
+    {
+      "index": 2,
+      "layout": "content",
+      "claim": "小目标（右心室）分割是现有 U-Net 变体的共同短板",
+      "title": "背景与问题",
+      "bullets": ["右心室面积占比小，边界模糊", "现有注意力模块多作用于全图，缺乏尺度针对性", "本文目标：小目标 Dice 提升，且推理开销不显著增加"],
       "figures": [
         {
           "paper_ref": "Figure 1",
           "kind": "schematic",
           "use": "cite_only",
           "image_path": null,
-          "caption_note": "示意流程，非实验数据",
+          "caption_note": "整体框架示意图（非实验数据）",
           "unit_note": "",
-          "condition_note": "n=48"
+          "condition_note": ""
         }
       ],
-      "tables": [
-        {
-          "paper_ref": "Table 1",
-          "use": "cite_only",
-          "note": "基线特征表",
-          "key_rows": "年龄、样本量、主要指标"
-        }
-      ],
-      "evidence": {
-        "section": "Introduction",
-        "page": 2,
-        "figures": ["Figure 1"],
-        "tables": ["Table 1"],
-        "quote": "论文原句（短片段，不改写）",
-        "data_units": ""
-      },
-      "speaker_notes": "过渡语 + 强调点 + 被问时的补充证据（不复述页面文字）"
-    },
-    {
-      "index": 2,
-      "layout": "content",
-      "claim": "方法页主张",
-      "title": "方法",
-      "bullets": ["步骤短语", "关键参数与单位"],
-      "figures": [],
       "tables": [],
       "evidence": {
-        "section": "Methods §2.1",
-        "page": 4,
-        "figures": [],
+        "section": "Introduction §1",
+        "page": 1,
+        "figures": ["Figure 1"],
+        "tables": [],
+        "quote": "small structures such as the right ventricle remain challenging (原文短句)",
+        "data_units": ""
+      },
+      "speaker_notes": "过渡：从『为什么难』切入。强调现有方法失败的两个具体表现（边界模糊、全图注意力无差别）。若被问及与 nnU-Net 的关系，引用论文 §2 相关工作。"
+    },
+    {
+      "index": 3,
+      "layout": "figure_focus",
+      "claim": "MS-Att 在跳跃连接处做尺度自适应加权，而非全图注意力",
+      "title": "方法：MS-Att 模块",
+      "bullets": ["多尺度池化分支（1×1/3×3/5×5 并联）", "尺度注意力权重自适应融合", "插入位置：U-Net 三级跳跃连接"],
+      "figures": [
+        {
+          "paper_ref": "Figure 1",
+          "kind": "schematic",
+          "use": "embed",
+          "image_path": null,
+          "caption_note": "框架示意图，来自论文 Figure 1",
+          "unit_note": "",
+          "condition_note": ""
+        }
+      ],
+      "tables": [],
+      "evidence": {
+        "section": "Methods §2.2",
+        "page": 3,
+        "figures": ["Figure 1"],
         "tables": [],
         "quote": "",
         "data_units": ""
       },
-      "speaker_notes": "讲解方法细节与条件"
+      "speaker_notes": "过渡：『他们怎么解决』。强调与 SE/CBAM 的差异在于尺度分支；被问实现细节时引论文公式 (3) 与 Table 1 的超参。"
+    },
+    {
+      "index": 4,
+      "layout": "two_column",
+      "claim": "右心室 Dice 0.874 → 0.892（95% CI 0.881-0.903），开销仅 3.1%",
+      "title": "实验结果",
+      "bullets": ["右心室 Dice：0.874 → 0.892（95% CI 0.881-0.903）", "全图平均 Dice 提升 0.9 个点", "推理时间仅增加 3.1%", "数据集：ACDC，100 例，5 折交叉验证"],
+      "figures": [
+        {
+          "paper_ref": "Figure 2",
+          "kind": "experimental_data",
+          "use": "embed",
+          "image_path": null,
+          "caption_note": "分割可视化对比（实验数据）",
+          "unit_note": "Dice 无量纲",
+          "condition_note": "ACDC 5 折交叉验证均值"
+        },
+        {
+          "paper_ref": "Figure 3",
+          "kind": "experimental_data",
+          "use": "cite_only",
+          "image_path": null,
+          "caption_note": "注意力热图（定性证据）",
+          "unit_note": "",
+          "condition_note": ""
+        }
+      ],
+      "tables": [
+        {
+          "paper_ref": "Table 2",
+          "use": "cite_only",
+          "note": "与基线定量对比",
+          "key_rows": "RV Dice、Myo Dice、推理时间"
+        }
+      ],
+      "evidence": {
+        "section": "Results §3.2",
+        "page": 6,
+        "figures": ["Figure 2"],
+        "tables": ["Table 2"],
+        "quote": "improves RV Dice from 0.874 to 0.892 (原文短句)",
+        "data_units": "Dice 无量纲；推理时间 ms；样本 n=100"
+      },
+      "speaker_notes": "过渡：『证据是什么』。强调 0.874→0.892 是 5 折均值且给出置信区间，不是单次最好成绩；被问统计显著性时引 Table 2 的 p 值行；Figure 2 左右列分别为基线与本文。"
+    },
+    {
+      "index": 5,
+      "layout": "content",
+      "claim": "结论：MS-Att 是低成本的小目标分割增强件，但泛化性未验证",
+      "title": "结论与限制",
+      "bullets": ["结论：Dice 0.874 → 0.892，开销 3.1%，可即插即用", "限制 1：仅心脏 MRI 单模态", "限制 2：未测 3D 场景与外部数据集", "下一步：作者计划扩展到多模态腹部影像"],
+      "figures": [],
+      "tables": [],
+      "evidence": {
+        "section": "Discussion §4 / Conclusion §5",
+        "page": 8,
+        "figures": [],
+        "tables": [],
+        "quote": "generalization to external datasets remains unverified (原文短句)",
+        "data_units": ""
+      },
+      "speaker_notes": "过渡：『能带走什么』。结论一句 + 两条作者自述限制（不夸大）；被问『能不能用到我们任务』时，如实说明单模态限制并指向论文 §4 最后一段。"
     }
   ],
-  "uncertainties": [],
+  "uncertainties": ["示例中的论文与数字均为虚构，仅用于展示方法"],
   "change_records": []
 }
